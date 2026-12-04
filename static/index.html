@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Need</title>
+<style>
+:root{--bg:#0f1220;--card:#1a1f36;--tx:#e8eaf6;--mut:#8b91b5;--claim:#6c8cff;--ev:#3ddc97;--cn:#ff6b81}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:24px;max-width:900px;margin:auto}
+h1{margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
+.box{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px}
+textarea{width:100%;height:120px;background:#12162b;color:var(--tx);border:1px solid #2c3358;border-radius:8px;padding:10px;font:inherit}
+button{background:var(--claim);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer}
+input[type=file]{color:var(--mut)}audio{width:100%;margin-top:10px}
+.claim{background:var(--card);border-left:4px solid var(--claim);border-radius:10px;padding:12px;margin:12px 0}
+.child{margin:8px 0 0 22px;padding:8px 10px;border-radius:8px;background:#12162b;border-left:3px solid}
+.child.supports{border-color:var(--ev)}.child.opposes{border-color:var(--cn)}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:8px}
+.ts{color:var(--mut);cursor:pointer;float:right;font-size:12px}.ts:hover{color:var(--tx)}
+</style></head><body>
+<h1>Student Need</h1><p class="sub">Drop in a lecture or podcast. Get a clickable map of claims, evidence and counterarguments.</p>
+<div class="box">
+ <input type="file" id="file" accept="audio/*,video/*"><br><br>
+ <textarea id="text" placeholder="...or paste a transcript here"></textarea><br><br>
+ <button id="go">Build argument map</button> <span id="status" style="color:var(--mut)"></span>
+ <audio id="player" controls hidden></audio>
+</div>
+<div id="out"></div>
+<script>
+const $=id=>document.getElementById(id);
+$('file').onchange=e=>{const f=e.target.files[0];if(f){$('player').src=URL.createObjectURL(f);$('player').hidden=false}};
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+$('go').onclick=async()=>{
+  const fd=new FormData();const f=$('file').files[0];
+  if(f)fd.append('audio',f);fd.append('text',$('text').value);
+  $('status').textContent='Analyzing...';
+  const r=await (await fetch('/api/analyze',{method:'POST',body:fd})).json();
+  $('status').textContent=`Done (${r.mode} mode)`+(r.note?' - '+r.note:'');
+  render(r);
+};
+function ts(n){const s=document.createElement('span');s.className='ts';s.textContent='▶ '+fmt(n.t);
+  s.onclick=()=>{const p=$('player');if(!p.hidden){p.currentTime=n.t;p.play()}};return s}
+function render(d){
+  const out=$('out');out.innerHTML='';
+  const byId=Object.fromEntries(d.nodes.map(n=>[n.id,n]));
+  const kids={};d.edges.forEach(e=>(kids[e.to]=kids[e.to]||[]).push(e));
+  const linked=new Set(d.edges.map(e=>e.from));
+  d.nodes.filter(n=>n.type==='claim'||!linked.has(n.id)).forEach(n=>{
+    const c=document.createElement('div');c.className='claim';
+    c.innerHTML=`<span class="tag" style="color:var(--claim)">Claim</span>${esc(n.text)}`;c.prepend(ts(n));
+    (kids[n.id]||[]).forEach(e=>{const k=byId[e.from];if(!k)return;
+      const x=document.createElement('div');x.className='child '+e.rel;
+      x.innerHTML=`<span class="tag" style="color:var(--${e.rel==='supports'?'ev':'cn'})">${e.rel==='supports'?'Evidence':'Counter'}</span>${esc(k.text)}`;
+      x.prepend(ts(k));c.appendChild(x)});
+    out.appendChild(c)});
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+</script></body></html>
