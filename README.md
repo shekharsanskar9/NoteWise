@@ -1,32 +1,32 @@
 # NoteWise
 
-**Turn a lecture or podcast into a clickable argument map.**
-
-Rewatching an hour of audio to find why a speaker believes something is slow.
-NoteWise maps the claims, evidence and counterarguments, each with a
-timestamp you can click to hear that moment.
-
-## Features
-- Extracts claims, evidence and counterarguments with timestamps
-- Click a timestamp to seek the audio
-- Transcribes locally with faster-whisper
-- Works without an API key, using a cue-word heuristic
-
-## Quick start
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-export ANTHROPIC_API_KEY=...     # optional
-uvicorn app:app --reload
-```
-Open http://localhost:8000
+Turn a lecture or podcast into a **clickable argument map**: claims, supporting evidence and counterarguments, each with a timestamp that jumps the audio to that moment. Then quiz yourself on it or export it as Markdown.
 
 ## How it works
-1. faster-whisper transcribes the audio on your machine.
-2. Claude, or the cue-word heuristic if no key is set, finds the arguments.
-3. The browser shows the map, linked to the audio.
+`audio -> faster-whisper (local) -> Claude (or offline heuristic) -> validated JSON map -> web UI`
 
-## Privacy
-Audio is transcribed locally. With an API key set, transcript text may be sent
-to Anthropic for analysis.
+## Features
+- Claims / evidence / counterclaims with timestamps; click to seek audio
+- **Quiz me** generated from the map ("which statement supports this claim?")
+- **Download .md** of the full map for notes
+- LLM output validated with Pydantic and retried on bad JSON
+- Works with no API key (cue-word heuristic)
+- Audio is transcribed locally; with an API key only transcript text is sent to Anthropic
+
+## Run
+    pip install -r requirements.txt
+    export ANTHROPIC_API_KEY=...    # optional
+    uvicorn app:app --reload        # http://localhost:8000
+
+Docker: `docker build -t notewise . && docker run -p 8000:8000 notewise`
+
+Tests: `pip install -r requirements-dev.txt && pytest`
+
+## Limitations
+- The offline heuristic only looks at cue words ("however", "because", "study shows"), so it misses implicit arguments. Use an API key for real results.
+- Very long audio is truncated to ~60k transcript characters before analysis.
+
+## Roadmap
+Interactive node-and-edge graph, YouTube URL input, saved sessions (SQLite), chunked processing for long lectures, accuracy evaluation on hand-labelled transcripts.
+
+MIT licensed.
