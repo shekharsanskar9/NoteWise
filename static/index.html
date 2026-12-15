@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Student Need</title>
+<title>NoteWise</title>
 <style>
 :root{--bg:#0f1220;--card:#1a1f36;--tx:#e8eaf6;--mut:#8b91b5;--claim:#6c8cff;--ev:#3ddc97;--cn:#ff6b81}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:24px;max-width:900px;margin:auto}
@@ -15,12 +15,14 @@ input[type=file]{color:var(--mut)}audio{width:100%;margin-top:10px}
 .tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:8px}
 .ts{color:var(--mut);cursor:pointer;float:right;font-size:12px}.ts:hover{color:var(--tx)}
 </style></head><body>
-<h1>Student Need</h1><p class="sub">Drop in a lecture or podcast. Get a clickable map of claims, evidence and counterarguments.</p>
+<h1>NoteWise</h1><p class="sub">Drop in a lecture or podcast. Get a clickable map of claims, evidence and counterarguments.</p>
 <div class="box">
  <input type="file" id="file" accept="audio/*,video/*"><br><br>
  <textarea id="text" placeholder="...or paste a transcript here"></textarea><br><br>
  <button id="go">Build argument map</button> <span id="status" style="color:var(--mut)"></span>
  <audio id="player" controls hidden></audio>
+ <div id="actions" hidden style="margin-top:12px"><button id="quizBtn">Quiz me</button> <button id="mdBtn" style="background:#3ddc97;color:#0f1220">Download .md</button></div>
+ <div id="quiz"></div>
 </div>
 <div id="out"></div>
 <script>
@@ -33,7 +35,7 @@ $('go').onclick=async()=>{
   $('status').textContent='Analyzing...';
   const r=await (await fetch('/api/analyze',{method:'POST',body:fd})).json();
   $('status').textContent=`Done (${r.mode} mode)`+(r.note?' - '+r.note:'');
-  render(r);
+  render(r);window.last=r;$('actions').hidden=!r.nodes.length;$('quiz').innerHTML='';
 };
 function ts(n){const s=document.createElement('span');s.className='ts';s.textContent='▶ '+fmt(n.t);
   s.onclick=()=>{const p=$('player');if(!p.hidden){p.currentTime=n.t;p.play()}};return s}
@@ -51,5 +53,11 @@ function render(d){
       x.prepend(ts(k));c.appendChild(x)});
     out.appendChild(c)});
 }
+$('mdBtn').onclick=()=>{const d=window.last,by=Object.fromEntries(d.nodes.map(n=>[n.id,n]));let md='# NoteWise argument map\n\n';
+  d.nodes.filter(n=>n.type==='claim').forEach(c=>{md+=`## ${c.text} (${fmt(c.t)})\n`;
+    d.edges.filter(e=>e.to===c.id&&by[e.from]).forEach(e=>md+=`- ${e.rel==='supports'?'Evidence':'Counter'}: ${by[e.from].text} (${fmt(by[e.from].t)})\n`);md+='\n'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='notewise-map.md';a.click()};
+$('quizBtn').onclick=async()=>{const q=await (await fetch('/api/quiz',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(window.last)})).json();
+  $('quiz').innerHTML=q.questions.length?q.questions.map((x,i)=>`<div class="claim"><b>${i+1}. ${esc(x.q)}</b>`+(x.options?x.options.map((o,j)=>`<div class="child" style="cursor:pointer;border-color:#555" onclick="this.style.borderColor='${j===x.answer?'#3ddc97':'#ff6b81'}'">${esc(o)}</div>`).join(''):`<details class="child" style="border-color:#555"><summary>Show answer</summary>${esc(x.reveal)}</details>`)+'</div>').join(''):'<p>Not enough linked evidence to make a quiz.</p>'};
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 </script></body></html>
